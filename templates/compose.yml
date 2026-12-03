@@ -332,6 +332,7 @@ services:
       - session_secret
       - waha_api_key
       - honcho_api_key
+      - honcho_openai_api_key
     environment:
       HOSTNAME: 0.0.0.0
       PORT: "3009"
@@ -350,6 +351,8 @@ services:
       SLAB_SESSION_SECRET_FILE: /run/secrets/session_secret
       SLAB_WAHA_URL: http://slab-whatsapp:3000
       SLAB_WAHA_API_KEY_FILE: /run/secrets/waha_api_key
+      # Transcribes WhatsApp voice notes and describes images (empty file: off).
+      SLAB_OPENAI_API_KEY_FILE: /run/secrets/honcho_openai_api_key
       MEMORY_PROVIDER: ${SLAB_MEMORY_PROVIDER:-disabled}
       HONCHO_URL: ${SLAB_HONCHO_URL:-https://api.honcho.dev}
       HONCHO_API_KEY_FILE: ${SLAB_HONCHO_API_KEY_FILE_IN_CONTAINER:-}
