@@ -306,11 +306,12 @@ test("rejects managed-file symlinks instead of writing through them", () => {
 test("WhatsApp is optional, isolated and keeps the memory profile", () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "slab-render-whatsapp-"));
   try {
-    const result = render(directory, "private", "http://127.0.0.1:3009", "", "", "1", { SLAB_MEMORY_MODE: "self_hosted", SLAB_WHATSAPP_ENABLED: "true" });
+    const result = render(directory, "private", "http://127.0.0.1:3009", "", "", "1", { SLAB_MEMORY_MODE: "self_hosted", SLAB_WHATSAPP_ENABLED: "true", SLAB_WHATSAPP_CALLBACKS: "https://app.example.org/events" });
     assert.equal(result.status, 0, result.stderr);
     const environment = fs.readFileSync(path.join(directory, "config/install.env"), "utf8");
     assert.match(environment, /^COMPOSE_PROFILES=memory,whatsapp$/m);
     assert.match(environment, /^SLAB_WHATSAPP_ENABLED=true$/m);
+    assert.match(environment, /^SLAB_WHATSAPP_CALLBACKS=https:\/\/app\.example\.org\/events$/m);
     const secret = fs.readFileSync(path.join(directory, "secrets/waha-api-key"), "utf8").trim();
     assert.ok(secret.length >= 32);
     assert.equal(environment.includes(secret), false);
@@ -320,5 +321,59 @@ test("WhatsApp is optional, isolated and keeps the memory profile", () => {
     assert.match(waha, /@sha256:[a-f0-9]{64}/);
     assert.match(waha, /whatsapp_sessions:\/app\/\.sessions/);
     assert.doesNotMatch(waha, /ports:|docker\.sock/);
+  } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+});
+
+test("invalid callback configuration leaves managed files and secrets untouched", () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "slab-invalid-callback-"));
+  try {
+    const compose = path.join(directory, "compose.yml");
+    fs.writeFileSync(compose, "existing");
+    for (const callbacks of ["https://app.example.org/events\nEXTRA=x", "http://app.example.org/events", "https://a.org/hook,wrong"]) {
+      const result = render(directory, "private", "http://127.0.0.1:3009", "", "", "1", { SLAB_WHATSAPP_CALLBACKS: callbacks });
+      assert.notEqual(result.status, 0);
+      assert.match(result.stderr, /callback/);
+      assert.equal(fs.readFileSync(compose, "utf8"), "existing");
+      assert.deepEqual(fs.readdirSync(directory), ["compose.yml"]);
+    }
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("installer rejects invalid callbacks before bootstrap and update before maintenance", () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "slab-callback-preflight-"));
+  try {
+    const envFile = path.join(directory, "install.env");
+    const install = fs.readFileSync(path.join(root, "installer/install.sh"), "utf8");
+    const validation = install.indexOf("slab_validate_whatsapp_callbacks ");
+    assert.ok(validation > 0 && validation < install.indexOf("slab_run_bootstrap_preflight "));
+    const preflight = () => spawnSync("sh", ["-c", `
+      set -eu
+      . "$1/installer/lib/update.sh"
+      SLABCTL_ENVIRONMENT_FILE=$2
+      slabctl_update_validate_target_release "$1" "$3"
+    `, "check", root, envFile, manifest], { encoding: "utf8" });
+    for (const [callbacks, valid] of [
+      ["", true],
+      ["https://app.example.org/events", true],
+      ["https://app.example.org:8443/events,https://127.0.0.1/api/v1/hook", true],
+      ["http://app.example.org/events", false],
+      ["https://app.example.org:443/events", false],
+      ["https://app.example.org:99999/events", false],
+      ["https://app.example.org:080/events", false],
+      ["https://app.example.org/a/../events", false],
+      ["https://127.1/events", false],
+    ]) {
+      const content = "SLAB_WHATSAPP_CALLBACKS=" + callbacks + "\n";
+      fs.writeFileSync(envFile,content);
+      const result = preflight();
+      if (!valid) {
+        assert.notEqual(result.status, 0);
+        assert.match(result.stderr,/callback/);
+      } else assert.equal(result.status,0,result.stderr);
+      assert.equal(fs.readFileSync(envFile,"utf8"),content);
+      assert.deepEqual(fs.readdirSync(directory),["install.env"]);
+    }
   } finally { fs.rmSync(directory, { recursive: true, force: true }); }
 });

@@ -94,6 +94,34 @@ slab_render_image_environment() {
   done
 }
 
+slab_validate_whatsapp_callbacks() {
+  case "$1" in
+    "") return 0 ;;
+    *[!a-zA-Z0-9._:/,-]*) echo "Invalid WhatsApp callback URL list" >&2; return 1 ;;
+  esac
+  # The application compares canonical URLs exactly, so reject paths and
+  # authorities that would be normalized before they appear in the allowlist.
+  printf '%s\n' "$1" | awk -F, '
+    {
+      for (i = 1; i <= NF; i++) {
+        if ($i !~ /^https:\/\/[a-z0-9.-]+(:[1-9][0-9]*)?\/[a-zA-Z0-9._\/-]*$/) exit 1
+        if ($i ~ /\/\.\.?($|\/)/) exit 1
+        split($i, parts, "/")
+        if (split(parts[3], host, ":") == 2 && (host[2] == 443 || host[2] > 65535)) exit 1
+        n = split(host[1], labels, "[.]")
+        if (labels[n] ~ /^([0-9]+|0x[0-9a-f]*)$/) {
+          if (n != 4) exit 1
+          for (j = 1; j <= n; j++)
+            if (labels[j] !~ /^(0|[1-9][0-9]*)$/ || labels[j] > 255) exit 1
+        }
+      }
+    }
+  ' || {
+    echo "Expected canonical HTTPS WhatsApp callback URLs with a path, separated by commas. Omit port 443." >&2
+    return 1
+  }
+}
+
 slab_render_installation() {
   bundle_root=$1
   install_directory=$2
@@ -132,6 +160,8 @@ slab_render_installation() {
       ;;
     *) echo "Unsupported memory mode: $memory_mode" >&2; return 1 ;;
   esac
+
+  slab_validate_whatsapp_callbacks "${SLAB_WHATSAPP_CALLBACKS:-}" || return 1
 
   case "${SLAB_WHATSAPP_ENABLED:-false}" in
     true) compose_profiles=${compose_profiles:+$compose_profiles,}whatsapp ;;
@@ -213,6 +243,7 @@ slab_render_installation() {
     printf 'SLAB_PRIVATE_PORT=%s\n' "$private_port"
     printf 'COMPOSE_PROFILES=%s\n' "$compose_profiles"
     printf 'SLAB_WHATSAPP_ENABLED=%s\n' "${SLAB_WHATSAPP_ENABLED:-false}"
+    printf 'SLAB_WHATSAPP_CALLBACKS=%s\n' "${SLAB_WHATSAPP_CALLBACKS:-}"
     printf 'SLAB_MEMORY_MODE=%s\n' "$memory_mode"
     printf 'SLAB_MEMORY_PROVIDER=%s\n' "$memory_provider"
     printf 'SLAB_HONCHO_URL=%s\n' "$honcho_url"

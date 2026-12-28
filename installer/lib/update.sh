@@ -631,7 +631,15 @@ slabctl_update_validate_target_release() {
   # or any managed-file mutation as a compatibility preflight.
   # shellcheck source=installer/lib/render.sh
   . "$bundle_root/installer/lib/render.sh"
-  slab_validate_release_manifest "$manifest"
+  slab_validate_release_manifest "$manifest" || return 1
+  callbacks=$(sed -n 's/^SLAB_WHATSAPP_CALLBACKS=//p' "$SLABCTL_ENVIRONMENT_FILE") || return 1
+  if [ -n "$callbacks" ]; then
+    command -v slab_validate_whatsapp_callbacks >/dev/null 2>&1 || {
+      echo "Target release does not support WhatsApp callbacks" >&2
+      return 1
+    }
+    slab_validate_whatsapp_callbacks "$callbacks" || return 1
+  fi
 }
 
 slabctl_update_render_release() {
@@ -644,6 +652,7 @@ slabctl_update_render_release() {
   private_bind_ip=$(sed -n 's/^SLAB_PRIVATE_BIND_IP=//p' "$SLABCTL_ENVIRONMENT_FILE")
   private_port=$(sed -n 's/^SLAB_PRIVATE_PORT=//p' "$SLABCTL_ENVIRONMENT_FILE")
   SLAB_WHATSAPP_ENABLED=$(sed -n 's/^SLAB_WHATSAPP_ENABLED=//p' "$SLABCTL_ENVIRONMENT_FILE")
+  SLAB_WHATSAPP_CALLBACKS=$(sed -n 's/^SLAB_WHATSAPP_CALLBACKS=//p' "$SLABCTL_ENVIRONMENT_FILE")
   : "${SLAB_WHATSAPP_ENABLED:=false}"
   SLAB_MEMORY_MODE=$(sed -n 's/^SLAB_MEMORY_MODE=//p' "$SLABCTL_ENVIRONMENT_FILE")
   SLAB_HONCHO_URL=$(sed -n 's/^SLAB_HONCHO_URL=//p' "$SLABCTL_ENVIRONMENT_FILE")

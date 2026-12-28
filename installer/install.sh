@@ -196,6 +196,7 @@ else
   slab_collect_interactive_configuration
 fi
 
+slab_validate_whatsapp_callbacks "${SLAB_WHATSAPP_CALLBACKS:-}" || exit 1
 slab_run_bootstrap_preflight "$SLAB_INSTALL_DIRECTORY"
 slab_validate_compose_project_name "$SLAB_COMPOSE_PROJECT_NAME"
 requested_version=$(slab_extract_stack_version "$SLAB_MANIFEST")
