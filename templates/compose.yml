@@ -350,6 +350,7 @@ services:
       SLAB_EMAIL_ADMIN_KEY_FILE: /run/secrets/email_admin_key
       SLAB_SESSION_SECRET_FILE: /run/secrets/session_secret
       SLAB_WAHA_URL: http://slab-whatsapp:3000
+      SLAB_WHATSAPP_CALLBACKS: ${SLAB_WHATSAPP_CALLBACKS:-}
       SLAB_WAHA_API_KEY_FILE: /run/secrets/waha_api_key
       # Transcribes WhatsApp voice notes and describes images (empty file: off).
       SLAB_OPENAI_API_KEY_FILE: /run/secrets/honcho_openai_api_key

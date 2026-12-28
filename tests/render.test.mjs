@@ -306,11 +306,12 @@ test("rejects managed-file symlinks instead of writing through them", () => {
 test("WhatsApp is optional, isolated and keeps the memory profile", () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "slab-render-whatsapp-"));
   try {
-    const result = render(directory, "private", "http://127.0.0.1:3009", "", "", "1", { SLAB_MEMORY_MODE: "self_hosted", SLAB_WHATSAPP_ENABLED: "true" });
+    const result = render(directory, "private", "http://127.0.0.1:3009", "", "", "1", { SLAB_MEMORY_MODE: "self_hosted", SLAB_WHATSAPP_ENABLED: "true", SLAB_WHATSAPP_CALLBACKS: "https://app.example.org/events" });
     assert.equal(result.status, 0, result.stderr);
     const environment = fs.readFileSync(path.join(directory, "config/install.env"), "utf8");
     assert.match(environment, /^COMPOSE_PROFILES=memory,whatsapp$/m);
     assert.match(environment, /^SLAB_WHATSAPP_ENABLED=true$/m);
+    assert.match(environment, /^SLAB_WHATSAPP_CALLBACKS=https:\/\/app\.example\.org\/events$/m);
     const secret = fs.readFileSync(path.join(directory, "secrets/waha-api-key"), "utf8").trim();
     assert.ok(secret.length >= 32);
     assert.equal(environment.includes(secret), false);

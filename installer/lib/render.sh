@@ -203,6 +203,9 @@ slab_render_installation() {
   fi
   cp "$manifest_path" "$install_directory/release-manifest.json"
 
+  case "${SLAB_WHATSAPP_CALLBACKS:-}" in
+    *[!a-zA-Z0-9._:/,-]*) echo "Invalid WhatsApp callback URL list" >&2; return 1 ;;
+  esac
   environment_file=$install_directory/config/install.env
   temporary_environment=$install_directory/config/.install.env.tmp.$$
   {
@@ -213,6 +216,7 @@ slab_render_installation() {
     printf 'SLAB_PRIVATE_PORT=%s\n' "$private_port"
     printf 'COMPOSE_PROFILES=%s\n' "$compose_profiles"
     printf 'SLAB_WHATSAPP_ENABLED=%s\n' "${SLAB_WHATSAPP_ENABLED:-false}"
+    printf 'SLAB_WHATSAPP_CALLBACKS=%s\n' "${SLAB_WHATSAPP_CALLBACKS:-}"
     printf 'SLAB_MEMORY_MODE=%s\n' "$memory_mode"
     printf 'SLAB_MEMORY_PROVIDER=%s\n' "$memory_provider"
     printf 'SLAB_HONCHO_URL=%s\n' "$honcho_url"
